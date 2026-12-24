@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Play, Trash2 } from 'lucide-react'
 import type { Project, ScanStatus } from '../lib/types'
 import { formatBytes, formatDate, formatDelta } from '../lib/format'
@@ -19,6 +20,8 @@ const STATUS_COLOR: Record<string, string> = {
   failed: 'bg-red-signal',
 }
 
+const SORT_STORAGE_KEY = 'pysizer-volume-sort'
+
 export function ProjectList({
   projects,
   selectedProjectId,
@@ -27,6 +30,14 @@ export function ProjectList({
   onScan,
   onDelete,
 }: ProjectListProps) {
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>(() => {
+    return localStorage.getItem(SORT_STORAGE_KEY) === 'desc' ? 'desc' : 'asc'
+  })
+
+  useEffect(() => {
+    localStorage.setItem(SORT_STORAGE_KEY, sortOrder)
+  }, [sortOrder])
+
   if (!projects.length) {
     return (
       <div className="rounded border border-dashed border-steel-700 bg-graphite-850 p-6 font-data text-sm text-paper-300">
@@ -35,9 +46,25 @@ export function ProjectList({
     )
   }
 
+  const sortedProjects = [...projects].sort((a, b) => {
+    const comparison = a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
+    return sortOrder === 'asc' ? comparison : -comparison
+  })
+
   return (
     <div className="space-y-3">
-      {projects.map((project) => {
+      <label className="flex items-center justify-between gap-3 font-data text-xs uppercase tracking-wider text-paper-300">
+        Sort volumes
+        <select
+          value={sortOrder}
+          onChange={(event) => setSortOrder(event.target.value === 'desc' ? 'desc' : 'asc')}
+          className="rounded-sm border border-steel-700 bg-graphite-850 px-3 py-2 font-data text-xs text-paper-100"
+        >
+          <option value="asc">A–Z</option>
+          <option value="desc">Z–A</option>
+        </select>
+      </label>
+      {sortedProjects.map((project) => {
         const latest = project.latest_snapshot
         const status = scanStatuses[project.id]?.status ?? 'idle'
         const isSelected = selectedProjectId === project.id

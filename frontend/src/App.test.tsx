@@ -70,3 +70,25 @@ test('shows a delete error', async () => {
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Project scan is in progress')
 })
+
+test('sorts volumes alphabetically and remembers the chosen order', async () => {
+  vi.mocked(api.listProjects).mockResolvedValue([
+    project,
+    { ...project, id: 2, name: 'zebra' },
+    { ...project, id: 3, name: 'alpha' },
+  ])
+  const { unmount } = render(<App />)
+  await screen.findByRole('heading', { name: 'alpha' })
+
+  const volumeNames = () => screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)
+
+  expect(volumeNames()).toEqual(['alpha', 'PySizer', 'zebra'])
+  fireEvent.change(screen.getByLabelText('Sort volumes'), { target: { value: 'desc' } })
+  expect(volumeNames()).toEqual(['zebra', 'PySizer', 'alpha'])
+
+  unmount()
+  render(<App />)
+  await screen.findByRole('heading', { name: 'alpha' })
+  expect(screen.getByLabelText('Sort volumes')).toHaveValue('desc')
+  expect(volumeNames()).toEqual(['zebra', 'PySizer', 'alpha'])
+})
