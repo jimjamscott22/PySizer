@@ -92,3 +92,28 @@ test('sorts volumes alphabetically and remembers the chosen order', async () => 
   expect(screen.getByLabelText('Sort volumes')).toHaveValue('desc')
   expect(volumeNames()).toEqual(['zebra', 'PySizer', 'alpha'])
 })
+
+test('collapses and expands each volume without changing the selection', async () => {
+  const archive = { ...project, id: 2, name: 'Archive', root_path: 'D:/archive' }
+  vi.mocked(api.listProjects).mockResolvedValue([project, archive])
+  render(<App />)
+
+  const toggle = await screen.findByRole('button', { name: 'Collapse Archive' })
+  expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  expect(screen.getByText(archive.root_path)).toBeVisible()
+  expect(screen.getAllByRole('button', { name: 'Scan' })).toHaveLength(2)
+
+  fireEvent.click(toggle)
+  expect(toggle).toHaveAccessibleName('Expand Archive')
+  expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  expect(screen.getByRole('heading', { name: 'Archive' })).toBeVisible()
+  expect(screen.queryByText(archive.root_path)).toBeNull()
+  expect(screen.getAllByRole('button', { name: 'Scan' })).toHaveLength(1)
+  expect(screen.getByRole('button', { name: 'Collapse PySizer' })).toHaveAttribute('aria-expanded', 'true')
+  expect(screen.getByText('Selected volume').parentElement).toHaveTextContent(project.name)
+
+  fireEvent.click(toggle)
+  expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  expect(screen.getByText(archive.root_path)).toBeVisible()
+  expect(screen.getAllByRole('button', { name: 'Scan' })).toHaveLength(2)
+})
