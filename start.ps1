@@ -1,5 +1,8 @@
 [CmdletBinding()]
-param()
+param(
+    [ValidateRange(1, 65535)]
+    [int]$BackendPort = 8000
+)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
@@ -7,6 +10,7 @@ $ErrorActionPreference = "Stop"
 $backendProcess = $null
 $frontendProcess = $null
 $exitCode = 0
+$previousBackendPort = $env:PYSIZER_BACKEND_PORT
 
 function Stop-ProcessTree {
     param(
@@ -45,16 +49,29 @@ if ($null -eq $npmCommand) {
     exit 1
 }
 
+$portOwner = Get-NetTCPConnection -LocalPort $BackendPort -State Listen -ErrorAction SilentlyContinue |
+    Where-Object { $_.LocalAddress -in "127.0.0.1", "0.0.0.0" } |
+    Select-Object -First 1
+
+if ($null -ne $portOwner) {
+    $ownerName = (Get-Process -Id $portOwner.OwningProcess -ErrorAction SilentlyContinue).ProcessName
+    Write-Error -ErrorAction Continue -Message "Port $BackendPort is already in use by $ownerName (PID $($portOwner.OwningProcess)). Close it, or run: .\start.ps1 -BackendPort 8010"
+    exit 1
+}
+
 $repoRoot = $PSScriptRoot
 $frontendDirectory = Join-Path $repoRoot "frontend"
 
 try {
-    Write-Host "Starting PySizer backend at http://127.0.0.1:8000..."
+    # Read by frontend/vite.config.ts so the dev proxy targets the same port.
+    $env:PYSIZER_BACKEND_PORT = $BackendPort
+
+    Write-Host "Starting PySizer backend at http://127.0.0.1:$BackendPort..."
     $backendProcess = Start-Process `
         -FilePath $uvCommand.Source `
         -ArgumentList @(
             "run", "uvicorn", "app.main:app", "--app-dir", "backend",
-            "--reload", "--host", "127.0.0.1", "--port", "8000"
+            "--reload", "--host", "127.0.0.1", "--port", "$BackendPort"
         ) `
         -WorkingDirectory $repoRoot `
         -NoNewWindow `
@@ -93,6 +110,7 @@ catch {
     $exitCode = 1
 }
 finally {
+    $env:PYSIZER_BACKEND_PORT = $previousBackendPort
     Stop-ProcessTree -Process $frontendProcess -Name "frontend"
     Stop-ProcessTree -Process $backendProcess -Name "backend"
 }

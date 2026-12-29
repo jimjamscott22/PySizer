@@ -6,6 +6,7 @@ set -m
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 BACKEND_PID=""
 FRONTEND_PID=""
+export PYSIZER_BACKEND_PORT="${PYSIZER_BACKEND_PORT:-8000}"
 
 require_command() {
     local command_name="$1"
@@ -47,14 +48,14 @@ trap 'exit 143' TERM
 require_command uv "Install uv and complete project setup first."
 require_command npm "Install Node.js and complete project setup first."
 
-printf "Starting PySizer backend at http://127.0.0.1:8000...\n"
+printf "Starting PySizer backend at http://127.0.0.1:%s...\n" "$PYSIZER_BACKEND_PORT"
 (
     cd "$ROOT_DIR"
     exec uv run uvicorn app.main:app \
         --app-dir backend \
         --reload \
         --host 127.0.0.1 \
-        --port 8000
+        --port "$PYSIZER_BACKEND_PORT"
 ) &
 BACKEND_PID=$!
 

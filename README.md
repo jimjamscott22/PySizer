@@ -64,6 +64,17 @@ chmod +x start.sh
 Press `Ctrl+C` to stop both servers. The launchers do not install dependencies
 or apply database migrations.
 
+The backend uses port 8000 by default. If another program already has it (the
+Unreal Editor MCP server also defaults to it), pick another port:
+
+```powershell
+.\start.ps1 -BackendPort 8010
+```
+
+```bash
+PYSIZER_BACKEND_PORT=8010 ./start.sh
+```
+
 ## Tests
 
 ```bash
